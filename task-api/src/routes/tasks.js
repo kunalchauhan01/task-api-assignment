@@ -1,8 +1,15 @@
 const express = require('express');
 const router = express.Router();
 const taskService = require('../services/taskService');
-const { validateCreateTask, validateUpdateTask } = require('../utils/validators');
+const {
+  validateCreateTask,
+  validateUpdateTask,
+  validateStatusFilter,
+} = require('../utils/validators');
 
+// Keep /stats above anything shaped like /:id. Express matches in the order
+// routes are declared, so a GET /tasks/:id added above this would swallow
+// "stats" as an id. There's a test guarding it.
 router.get('/stats', (req, res) => {
   const stats = taskService.getStats();
   res.json(stats);
@@ -11,20 +18,26 @@ router.get('/stats', (req, res) => {
 router.get('/', (req, res) => {
   const { status, page, limit } = req.query;
 
-  if (status) {
-    const tasks = taskService.getByStatus(status);
-    return res.json(tasks);
+  if (status !== undefined) {
+    const error = validateStatusFilter(status);
+    if (error) {
+      return res.status(400).json({ error });
+    }
+    return res.json(taskService.getByStatus(status));
   }
 
   if (page !== undefined || limit !== undefined) {
-    const pageNum = parseInt(page) || 1;
-    const limitNum = parseInt(limit) || 10;
-    const tasks = taskService.getPaginated(pageNum, limitNum);
+    // Parsing belongs here since it's an HTTP concern, but the range
+    // clamping lives in the service so the store is protected from any
+    // caller, not just this one.
+    const tasks = taskService.getPaginated(
+      parseInt(page, 10),
+      parseInt(limit, 10)
+    );
     return res.json(tasks);
   }
 
-  const tasks = taskService.getAll();
-  res.json(tasks);
+  res.json(taskService.getAll());
 });
 
 router.post('/', (req, res) => {
