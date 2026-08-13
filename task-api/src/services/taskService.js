@@ -70,6 +70,9 @@ const create = ({
     status,
     priority,
     dueDate,
+    // Set from creation so clients never have to tell "key missing" apart
+    // from "nobody assigned". Added with the assign feature.
+    assignee: null,
     completedAt: null,
     createdAt: new Date().toISOString(),
   };
@@ -120,6 +123,22 @@ const completeTask = (id) => {
   return updated;
 };
 
+// Passing null unassigns. Reassignment is allowed rather than rejected —
+// reasoning is in NOTES.md. Names are trimmed so " Ada" and "Ada" don't end
+// up as two different people in the data.
+const assign = (id, assignee) => {
+  const index = tasks.findIndex((t) => t.id === id);
+  if (index === -1) return null;
+
+  const updated = {
+    ...tasks[index],
+    assignee: typeof assignee === 'string' ? assignee.trim() : null,
+  };
+
+  tasks[index] = updated;
+  return updated;
+};
+
 const _reset = () => {
   tasks = [];
 };
@@ -134,6 +153,7 @@ module.exports = {
   update,
   remove,
   completeTask,
+  assign,
   _reset,
   DEFAULT_LIMIT,
   MAX_LIMIT,

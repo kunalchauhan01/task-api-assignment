@@ -1,6 +1,8 @@
 const VALID_STATUSES = ['todo', 'in_progress', 'done'];
 const VALID_PRIORITIES = ['low', 'medium', 'high'];
 
+const MAX_ASSIGNEE_LENGTH = 100;
+
 /**
  * These guards used to be written as `if (body.status && ...)`. That's a
  * truthiness check, and '' is falsy, so an empty string short-circuited the
@@ -71,10 +73,43 @@ const validateStatusFilter = (status) => {
   return null;
 };
 
+/**
+ * Rules for the assign endpoint. Reasoning for each is in NOTES.md, but
+ * briefly: null means unassign, '' is rejected because it leaves a task
+ * looking assigned to nobody, and there's a length cap because an unbounded
+ * client string going into storage is asking for trouble.
+ *
+ * hasOwnProperty rather than a truthiness check, because "you didn't send
+ * the field" and "you sent null" need different answers, and a truthiness
+ * check collapses them. Called via Object.prototype since a JSON body could
+ * contain its own hasOwnProperty key.
+ */
+const validateAssignee = (body) => {
+  if (!Object.prototype.hasOwnProperty.call(body, 'assignee')) {
+    return 'assignee is required';
+  }
+  if (body.assignee === null) {
+    return null;
+  }
+  if (typeof body.assignee !== 'string') {
+    return 'assignee must be a string, or null to unassign';
+  }
+  if (body.assignee.trim() === '') {
+    return 'assignee must be a non-empty string, or null to unassign';
+  }
+  // Measured after trimming, so trailing spaces can't push a real name over.
+  if (body.assignee.trim().length > MAX_ASSIGNEE_LENGTH) {
+    return `assignee must be ${MAX_ASSIGNEE_LENGTH} characters or fewer`;
+  }
+  return null;
+};
+
 module.exports = {
   validateCreateTask,
   validateUpdateTask,
   validateStatusFilter,
+  validateAssignee,
   VALID_STATUSES,
   VALID_PRIORITIES,
+  MAX_ASSIGNEE_LENGTH,
 };
